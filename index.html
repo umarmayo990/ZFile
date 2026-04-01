@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Google AI Studio App</title>
+    <script>
+      // Safeguard against libraries attempting to overwrite fetch
+      // in environments where it is a read-only getter (like AI Studio iframe).
+      (function() {
+        const originalFetch = window.fetch;
+        if (typeof originalFetch !== 'function') return;
+
+        const safeguard = {
+          configurable: true,
+          enumerable: true,
+          get: function() { return originalFetch; },
+          set: function(v) { 
+            console.warn('Blocking attempt to overwrite fetch');
+          }
+        };
+
+        try {
+          Object.defineProperty(window, 'fetch', safeguard);
+          if (typeof globalThis !== 'undefined' && globalThis !== window) {
+            Object.defineProperty(globalThis, 'fetch', safeguard);
+          }
+          if (typeof self !== 'undefined' && self !== window) {
+            Object.defineProperty(self, 'fetch', safeguard);
+          }
+        } catch (e) {
+          // Ignore errors if defineProperty fails
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

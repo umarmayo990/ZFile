@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: software
+    // Document ID: auto-generated or slug
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - slug: string (required, unique)
+    //   - category: string (required)
+    //   - platform: string (required, enum: Windows, Mac, Android, iOS)
+    //   - shortDescription: string (required, 1-255 chars)
+    //   - description: string (optional)
+    //   - logoUrl: string (optional, URL)
+    //   - downloadUrl: string (optional, URL)
+    //   - rating: number (optional, 0-5)
+    //   - downloadCount: number (optional)
+    //
+    // Collection: categories
+    // Document ID: auto-generated or slug
+    // Fields:
+    //   - name: string (required)
+    //   - slug: string (required)
+    //
+    // Collection: reviews
+    // Document ID: auto-generated
+    // Fields:
+    //   - softwareId: string (required)
+    //   - userId: string (required)
+    //   - userName: string (required)
+    //   - rating: number (required, 1-5)
+    //   - comment: string (required, 1-1000 chars)
+    //
+    // Collection: users
+    // Document ID: userId (uid)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - role: string (required, enum: user, admin)
+    //
+    // Collection: favorites
+    // Document ID: auto-generated or userId_softwareId
+    // Fields:
+    //   - userId: string (required)
+    //   - softwareId: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((request.auth.token.email == "umarmayo990@gmail.com") ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url == "" || url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidSoftware(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 500 &&
+             data.slug is string && data.slug.size() > 0 &&
+             data.category is string &&
+             data.platform in ['Windows', 'Mac', 'Android', 'iOS'] &&
+             (!('shortDescription' in data) || data.shortDescription == null || (data.shortDescription is string && data.shortDescription.size() <= 1000)) &&
+             (!('version' in data) || data.version == null || data.version is string) &&
+             (!('developer' in data) || data.developer == null || data.developer is string) &&
+             (!('description' in data) || data.description == null || data.description is string) &&
+             (!('tags' in data) || data.tags == null || data.tags is list) &&
+             (!('logoUrl' in data) || data.logoUrl == null || isValidUrl(data.logoUrl)) &&
+             (!('downloadUrl' in data) || data.downloadUrl == null || isValidUrl(data.downloadUrl)) &&
+             (!('rating' in data) || data.rating == null || data.rating is number) &&
+             (!('downloadCount' in data) || data.downloadCount == null || data.downloadCount is number) &&
+             (!('isFeatured' in data) || data.isFeatured == null || data.isFeatured is bool) &&
+             (!('isTrending' in data) || data.isTrending == null || data.isTrending is bool) &&
+             (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp) &&
+             (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is timestamp);
+    }
+
+    function isValidReview(data) {
+      return hasRequiredFields(['softwareId', 'userId', 'userName', 'rating', 'comment']) &&
+             data.softwareId is string &&
+             data.userId == request.auth.uid &&
+             data.userName is string &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() > 0 && data.comment.size() <= 1000;
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'role']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.role in ['user', 'admin'];
+    }
+
+    function isValidCategory(data) {
+      return hasRequiredFields(['name', 'slug']) &&
+             data.name is string && data.name.size() > 0 &&
+             data.slug is string && data.slug.size() > 0 &&
+             (!('parentId' in data) || data.parentId == null || data.parentId is string);
+    }
+
+    function isOnlyIncrementingDownloadCount() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return affected.hasOnly(['downloadCount']) && 
+             request.resource.data.downloadCount > (('downloadCount' in resource.data) ? resource.data.downloadCount : 0);
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /software/{softwareId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidSoftware(request.resource.data);
+      allow update: if (isAdmin() && isValidSoftware(request.resource.data)) || isOnlyIncrementingDownloadCount();
+      allow delete: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidCategory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidReview(request.resource.data);
+      allow update: if isAuthenticated() && isOwner(resource.data.userId) && isValidReview(request.resource.data);
+      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'user';
+      allow update: if isAuthenticated() && (
+        (isOwner(userId) && request.resource.data.role == resource.data.role && isValidUser(request.resource.data)) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /favorites/{favoriteId} {
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && request.resource.data.softwareId is string;
+      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+    }
+  }
+}

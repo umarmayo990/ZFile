@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "software": {
+      "title": "Software",
+      "description": "A software application available for download.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the software." },
+        "slug": { "type": "string", "description": "URL-friendly version of the name." },
+        "version": { "type": "string", "description": "Current version number." },
+        "developer": { "type": "string", "description": "Company or person who developed it." },
+        "category": { "type": "string", "description": "Category like Utilities, Games, etc." },
+        "platform": { "type": "string", "enum": ["Windows", "Mac", "Android", "iOS"] },
+        "shortDescription": { "type": "string", "description": "Brief summary for cards." },
+        "description": { "type": "string", "description": "Full markdown description." },
+        "tags": { "type": "array", "items": { "type": "string" }, "description": "Searchable tags for the software." },
+        "logoUrl": { "type": "string", "format": "uri" },
+        "downloadUrl": { "type": "string", "format": "uri", "description": "The actual download link for the software." },
+        "isFeatured": { "type": "boolean" },
+        "isTrending": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "downloadCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "category", "platform", "shortDescription"]
+    },
+    "review": {
+      "title": "Review",
+      "description": "A user review for a software product.",
+      "type": "object",
+      "properties": {
+        "softwareId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["softwareId", "userId", "userName", "rating", "comment"]
+    },
+    "user": {
+      "title": "User",
+      "description": "User profile and role information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "favorite": {
+      "title": "Favorite",
+      "description": "A user's favorite software.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "softwareId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "softwareId"]
+    },
+    "category": {
+      "title": "Category",
+      "description": "A software category.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "parentId": { "type": "string", "description": "Optional parent category ID for subcategories." }
+      },
+      "required": ["name", "slug"]
+    }
+  },
+  "firestore": {
+    "software": {
+      "schema": "software",
+      "description": "Collection of software products."
+    },
+    "categories": {
+      "schema": "category",
+      "description": "Collection of software categories."
+    },
+    "reviews": {
+      "schema": "review",
+      "description": "Collection of user reviews."
+    },
+    "users": {
+      "schema": "user",
+      "description": "Collection of user profiles."
+    },
+    "favorites": {
+      "schema": "favorite",
+      "description": "Collection of user favorites."
+    }
+  }
+}
